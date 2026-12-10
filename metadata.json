@@ -1,0 +1,6 @@
+{
+  "name": "Pączek Jump",
+  "description": "Dwuwymiarowa gra platformowa w stylu retro, w której skaczesz lukrowanym pączkiem po chmurkach, zbierasz monety, omijasz przeszkody i odblokowujesz skiny oraz ulepszenia.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
