@@ -5,12 +5,8 @@
 -keep class com.example.data.** { *; }
 -keep class com.example.model.** { *; }
 
-# Keep Firestore @Keep data classes, fields, and no-arg constructors for R8 release builds
+# Keep @Keep classes and Kotlin metadata attributes for R8 release builds
 -keep @androidx.annotation.Keep class * { *; }
--keepclassmembers class * {
-    @com.google.firebase.firestore.PropertyName <fields>;
-    @com.google.firebase.firestore.PropertyName <methods>;
-}
 -keepattributes Signature,InnerClasses,EnclosingMethod
 
 # Keep Compose ViewModel constructors

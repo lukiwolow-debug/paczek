@@ -4,23 +4,17 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.audio.ArcadeSoundEngine
 import com.example.audio.SoundEffect
-import com.example.data.FirestoreSyncRepository
 import com.example.data.ProgressRepository
 import com.example.game.RunSummary
 import com.example.model.DonutSkin
 import com.example.model.LeaderboardEntry
 import com.example.model.LevelRecord
 import com.example.model.PlayerProgress
-import com.example.model.UiState
 import com.example.model.UpgradeType
-import com.google.firebase.firestore.FirebaseFirestoreException
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -34,12 +28,7 @@ enum class AppScreen {
   SETTINGS,
 }
 
-class GameViewModel(
-  private val repository: ProgressRepository,
-  private val firestoreSync: FirestoreSyncRepository,
-  val currentUserId: String,
-  private val defaultDisplayName: String,
-) : ViewModel() {
+class GameViewModel(private val repository: ProgressRepository) : ViewModel() {
 
   val soundEngine = ArcadeSoundEngine()
 
@@ -57,26 +46,12 @@ class GameViewModel(
       initialValue = emptyMap(),
     )
 
-  val leaderboardState: StateFlow<UiState<List<LeaderboardEntry>>> =
-    firestoreSync
-      .observeLeaderboard()
-      .map<List<LeaderboardEntry>, UiState<List<LeaderboardEntry>>> { entries ->
-        UiState.Success(entries)
-      }
-      .catch { error ->
-        val firestoreError =
-          generateSequence(error) { it.cause }
-            .filterIsInstance<FirebaseFirestoreException>()
-            .firstOrNull()
-        if (firestoreError == null && error is CancellationException) throw error
-        val rootError = firestoreError ?: error
-        emit(UiState.Error(rootError.message ?: "Nie udało się pobrać rankingu."))
-      }
-      .stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000L),
-        initialValue = UiState.Loading,
-      )
+  val leaderboardEntries: StateFlow<List<LeaderboardEntry>> =
+    repository.leaderboardFlow.stateIn(
+      scope = viewModelScope,
+      started = SharingStarted.WhileSubscribed(5000L),
+      initialValue = emptyList(),
+    )
 
   private val _currentScreen = MutableStateFlow(AppScreen.MENU)
   val currentScreen: StateFlow<AppScreen> = _currentScreen.asStateFlow()
@@ -90,76 +65,10 @@ class GameViewModel(
   private val _toastMessage = MutableStateFlow<String?>(null)
   val toastMessage: StateFlow<String?> = _toastMessage.asStateFlow()
 
-  private val _isSyncing = MutableStateFlow(false)
-  val isSyncing: StateFlow<Boolean> = _isSyncing.asStateFlow()
-
   init {
-    viewModelScope.launch {
-      repository.ensureInitialized()
-      initializeCloudSync()
-    }
+    viewModelScope.launch { repository.ensureInitialized() }
     viewModelScope.launch {
       progress.collect { p -> soundEngine.enabled = p.soundEnabled }
-    }
-  }
-
-  private suspend fun initializeCloudSync() {
-    _isSyncing.value = true
-    try {
-      val lastUid = repository.getLastSyncedUid()
-      if (lastUid.isNotBlank() && lastUid != currentUserId) {
-        repository.resetLocalForAccountSwitch(currentUserId, defaultDisplayName)
-      }
-
-      val cloudResult = firestoreSync.fetchCloudState(currentUserId)
-      if (cloudResult.isSuccess) {
-        val (cloudSave, cloudRecords) = cloudResult.getOrThrow()
-        if (cloudSave != null) {
-          val (mergedProgress, mergedRecords) =
-            repository.applyCloudState(currentUserId, cloudSave, cloudRecords)
-          firestoreSync.syncFullProgress(currentUserId, mergedProgress, mergedRecords)
-        } else {
-          val (localProgress, localRecords) = repository.getSnapshot()
-          val initialName =
-            if (
-              localProgress.displayName == "Lukrowy Pączek" &&
-                defaultDisplayName.isNotBlank()
-            ) {
-              defaultDisplayName.take(40)
-            } else {
-              localProgress.displayName
-            }
-          if (initialName != localProgress.displayName) {
-            repository.updateControlSettings(displayName = initialName)
-          }
-          repository.setLastSyncedUid(currentUserId)
-          val updatedSnapshot = repository.getSnapshot()
-          firestoreSync.syncFullProgress(
-            currentUserId,
-            updatedSnapshot.first,
-            updatedSnapshot.second,
-          )
-        }
-      }
-    } finally {
-      _isSyncing.value = false
-    }
-  }
-
-  fun syncNow(showFeedback: Boolean = true) {
-    viewModelScope.launch {
-      _isSyncing.value = true
-      try {
-        val (snapProgress, snapRecords) = repository.getSnapshot()
-        val res = firestoreSync.syncFullProgress(currentUserId, snapProgress, snapRecords)
-        if (showFeedback) {
-          _toastMessage.value =
-            if (res.isSuccess) "Zapisano postępy i wynik w chmurze Firebase!"
-            else "Brak połączenia z chmurą — dane zapisane lokalnie."
-        }
-      } finally {
-        _isSyncing.value = false
-      }
     }
   }
 
@@ -191,8 +100,6 @@ class GameViewModel(
         completed = summary.completed,
         stars = summary.stars,
       )
-      val (snapProgress, snapRecords) = repository.getSnapshot()
-      firestoreSync.syncFullProgress(currentUserId, snapProgress, snapRecords)
     }
   }
 
@@ -205,8 +112,6 @@ class GameViewModel(
         _toastMessage.value =
           if (alreadyOwned) "Założono skin: ${skin.displayName}"
           else "Odblokowano i założono: ${skin.displayName}!"
-        val (snapProgress, snapRecords) = repository.getSnapshot()
-        firestoreSync.syncFullProgress(currentUserId, snapProgress, snapRecords)
       } else {
         soundEngine.play(SoundEffect.HURT)
         _toastMessage.value = "Za mało monet! Potrzebujesz ${skin.price} monet."
@@ -226,8 +131,6 @@ class GameViewModel(
       if (ok) {
         soundEngine.play(SoundEffect.POWER_UP)
         _toastMessage.value = "Ulepszono: ${type.title} (Poz. ${currentLevel + 1})!"
-        val (snapProgress, snapRecords) = repository.getSnapshot()
-        firestoreSync.syncFullProgress(currentUserId, snapProgress, snapRecords)
       } else {
         soundEngine.play(SoundEffect.HURT)
         _toastMessage.value = "Potrzebujesz $cost monet, aby ulepszyć!"
@@ -236,47 +139,17 @@ class GameViewModel(
   }
 
   fun toggleSound() {
-    viewModelScope.launch {
-      repository.toggleSound()
-      val updated = repository.getSnapshot().first
-      firestoreSync.updatePreferences(
-        userId = currentUserId,
-        displayName = updated.displayName,
-        soundEnabled = updated.soundEnabled,
-        leftHandedControls = updated.leftHandedControls,
-        tapToJump = updated.tapToJump,
-      )
-    }
+    viewModelScope.launch { repository.toggleSound() }
   }
 
   fun setLeftHandedControls(enabled: Boolean) {
     soundEngine.play(SoundEffect.CLICK)
-    viewModelScope.launch {
-      repository.updateControlSettings(leftHandedControls = enabled)
-      val updated = repository.getSnapshot().first
-      firestoreSync.updatePreferences(
-        userId = currentUserId,
-        displayName = updated.displayName,
-        soundEnabled = updated.soundEnabled,
-        leftHandedControls = updated.leftHandedControls,
-        tapToJump = updated.tapToJump,
-      )
-    }
+    viewModelScope.launch { repository.updateControlSettings(leftHandedControls = enabled) }
   }
 
   fun setTapToJump(enabled: Boolean) {
     soundEngine.play(SoundEffect.CLICK)
-    viewModelScope.launch {
-      repository.updateControlSettings(tapToJump = enabled)
-      val updated = repository.getSnapshot().first
-      firestoreSync.updatePreferences(
-        userId = currentUserId,
-        displayName = updated.displayName,
-        soundEnabled = updated.soundEnabled,
-        leftHandedControls = updated.leftHandedControls,
-        tapToJump = updated.tapToJump,
-      )
-    }
+    viewModelScope.launch { repository.updateControlSettings(tapToJump = enabled) }
   }
 
   fun updateDisplayName(newName: String) {
@@ -288,11 +161,15 @@ class GameViewModel(
     soundEngine.play(SoundEffect.CLICK)
     viewModelScope.launch {
       repository.updateControlSettings(displayName = cleaned)
-      val (snapProgress, snapRecords) = repository.getSnapshot()
-      val res = firestoreSync.syncFullProgress(currentUserId, snapProgress, snapRecords)
-      _toastMessage.value =
-        if (res.isSuccess) "Zmieniono nick w rankingu na: $cleaned"
-        else "Zapisano nick lokalnie (synchronizacja po połączeniu)."
+      _toastMessage.value = "Zmieniono nick gracza na: $cleaned"
+    }
+  }
+
+  fun clearLeaderboard() {
+    soundEngine.play(SoundEffect.CLICK)
+    viewModelScope.launch {
+      repository.clearLeaderboard()
+      _toastMessage.value = "Wyczyszczono lokalną tablicę wyników."
     }
   }
 

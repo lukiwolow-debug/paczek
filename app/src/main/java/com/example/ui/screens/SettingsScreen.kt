@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -25,13 +24,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.CloudDone
-import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material3.Icon
@@ -46,7 +43,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,20 +51,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import androidx.credentials.CredentialManager
 import com.example.R
-import com.example.auth.signOut
 import com.example.model.PlayerProgress
 import com.example.ui.components.ArcadePrimaryButton
 import com.example.ui.components.ScreenTopBar
 import com.example.ui.components.StatusToastBanner
 import com.example.ui.theme.CocoaInk
 import com.example.ui.theme.CocoaMuted
-import com.example.ui.theme.DangerRed
 import com.example.ui.theme.MintEmerald
 import com.example.ui.theme.SkyBlue
 import com.example.ui.theme.StrawberryPink
@@ -77,22 +69,15 @@ import kotlinx.coroutines.delay
 @Composable
 fun SettingsScreen(
   progress: PlayerProgress,
-  userEmail: String?,
-  isSyncing: Boolean,
   toastMessage: String?,
   onClearToast: () -> Unit,
   onSaveDisplayName: (String) -> Unit,
   onSetLeftHandedControls: (Boolean) -> Unit,
   onSetTapToJump: (Boolean) -> Unit,
   onToggleSound: () -> Unit,
-  onSyncNow: () -> Unit,
   onBack: () -> Unit,
 ) {
   BackHandler(onBack = onBack)
-
-  val context = LocalContext.current
-  val scope = rememberCoroutineScope()
-  val credentialManager = remember(context) { CredentialManager.create(context) }
 
   var nicknameInput by remember(progress.displayName) { mutableStateOf(progress.displayName) }
 
@@ -166,7 +151,6 @@ fun SettingsScreen(
               testTag = "switch_left_handed",
             )
 
-            // Live control layout preview strip
             ControlsLayoutPreview(
               leftHanded = progress.leftHandedControls,
               tapToJump = progress.tapToJump,
@@ -226,15 +210,21 @@ fun SettingsScreen(
                 tint = StrawberryPink,
               )
               Text(
-                text = "Nick w rankingu graczy",
+                text = "Nick gracza w rankingu",
                 style = MaterialTheme.typography.headlineSmall,
                 color = CocoaInk,
               )
             }
+            Text(
+              text =
+                "Zmień nick, jeśli grasz ze znajomymi na jednym telefonie — każdy wynik zapisze się na tablicy pod wybranym imieniem.",
+              style = MaterialTheme.typography.bodySmall,
+              color = CocoaMuted,
+            )
             OutlinedTextField(
               value = nicknameInput,
               onValueChange = { nicknameInput = it.take(30) },
-              label = { Text("Twój publiczny nick") },
+              label = { Text("Twój nick") },
               singleLine = true,
               modifier = Modifier.fillMaxWidth().testTag("nickname_input"),
             )
@@ -250,60 +240,43 @@ fun SettingsScreen(
           }
         }
 
-        // 4. Cloud & Google Account Card
+        // 4. Local Offline Save Info Card
         Surface(
           shape = RoundedCornerShape(24.dp),
           color = Color.White.copy(alpha = 0.96f),
-          shadowElevation = 4.dp,
-          modifier = Modifier.fillMaxWidth().border(2.5.dp, CocoaInk, RoundedCornerShape(24.dp)),
+          shadowElevation = 2.dp,
+          modifier = Modifier.fillMaxWidth().border(2.dp, CocoaInk.copy(alpha = 0.5f), RoundedCornerShape(24.dp)),
         ) {
-          Column(
-            modifier = Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+          Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
           ) {
-            Row(
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Box(
+              modifier =
+                Modifier.size(42.dp).clip(CircleShape).background(MintEmerald.copy(alpha = 0.14f)),
+              contentAlignment = Alignment.Center,
             ) {
               Icon(
-                imageVector = Icons.Rounded.CloudDone,
+                imageVector = Icons.Rounded.Save,
                 contentDescription = null,
                 tint = MintEmerald,
+                modifier = Modifier.size(22.dp),
               )
-              Column {
-                Text(
-                  text = "Konto Google & Chmura Firebase",
-                  style = MaterialTheme.typography.titleLarge,
-                  color = CocoaInk,
-                )
-                Text(
-                  text = userEmail ?: "Zalogowano przez Google",
-                  style = MaterialTheme.typography.bodySmall,
-                  color = CocoaMuted,
-                )
-              }
             }
-
-            ArcadePrimaryButton(
-              text = if (isSyncing) "SYNCHRONIZACJA..." else "SYNCHRONIZUJ TERAZ",
-              icon = Icons.Rounded.CloudSync,
-              enabled = !isSyncing,
-              onClick = onSyncNow,
-              containerColor = SkyBlue,
-              shadowColor = Color(0xFF0284C7),
-              modifier = Modifier.fillMaxWidth(),
-              testTag = "settings_sync_button",
-            )
-
-            ArcadePrimaryButton(
-              text = "WYLOGUJ SIĘ",
-              icon = Icons.AutoMirrored.Rounded.Logout,
-              onClick = { signOut(credentialManager = credentialManager, scope = scope) },
-              containerColor = DangerRed,
-              shadowColor = Color(0xFF991B1B),
-              modifier = Modifier.fillMaxWidth(),
-              testTag = "sign_out_button",
-            )
+            Column {
+              Text(
+                text = "Zapis lokalny offline",
+                style = MaterialTheme.typography.titleMedium,
+                color = CocoaInk,
+              )
+              Text(
+                text =
+                  "Postępy, monety, skiny, ulepszenia i tablica wyników zapisują się automatycznie na Twoim urządzeniu bez logowania.",
+                style = MaterialTheme.typography.bodySmall,
+                color = CocoaMuted,
+              )
+            }
           }
         }
 
@@ -367,7 +340,9 @@ private fun ControlsLayoutPreview(leftHanded: Boolean, tapToJump: Boolean) {
   Surface(
     shape = RoundedCornerShape(16.dp),
     color = Color(0xFFF3F4F6),
-    modifier = Modifier.fillMaxWidth().border(1.5.dp, CocoaInk.copy(alpha = 0.25f), RoundedCornerShape(16.dp)),
+    modifier =
+      Modifier.fillMaxWidth()
+        .border(1.5.dp, CocoaInk.copy(alpha = 0.25f), RoundedCornerShape(16.dp)),
   ) {
     Column(
       modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),

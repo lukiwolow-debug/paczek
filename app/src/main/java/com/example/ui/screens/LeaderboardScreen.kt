@@ -25,19 +25,23 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CloudSync
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.EmojiEvents
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.MonetizationOn
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Straighten
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,10 +62,11 @@ import com.example.R
 import com.example.game.DonutPreviewCanvas
 import com.example.model.LeaderboardCategory
 import com.example.model.LeaderboardEntry
+import com.example.model.LevelRecord
 import com.example.model.PlayerProgress
-import com.example.model.UiState
 import com.example.ui.components.ArcadePrimaryButton
 import com.example.ui.components.ScreenTopBar
+import com.example.ui.components.StatusToastBanner
 import com.example.ui.theme.CocoaInk
 import com.example.ui.theme.CocoaMuted
 import com.example.ui.theme.CoinGold
@@ -70,19 +75,57 @@ import com.example.ui.theme.DangerRed
 import com.example.ui.theme.MintEmerald
 import com.example.ui.theme.SkyBlue
 import com.example.ui.theme.StrawberryPink
+import kotlinx.coroutines.delay
 
 @Composable
 fun LeaderboardScreen(
   progress: PlayerProgress,
-  currentUserId: String,
-  leaderboardState: UiState<List<LeaderboardEntry>>,
-  isSyncing: Boolean,
-  onSyncNow: () -> Unit,
+  levelRecords: Map<Int, LevelRecord>,
+  entries: List<LeaderboardEntry>,
+  toastMessage: String?,
+  onClearToast: () -> Unit,
+  onClearLeaderboard: () -> Unit,
+  onPlayNow: () -> Unit,
+  onOpenSettings: () -> Unit,
   onBack: () -> Unit,
 ) {
   BackHandler(onBack = onBack)
 
   var selectedCategory by remember { mutableStateOf(LeaderboardCategory.SCORE) }
+  var showClearConfirm by remember { mutableStateOf(false) }
+
+  LaunchedEffect(toastMessage) {
+    if (toastMessage != null) {
+      delay(2200)
+      onClearToast()
+    }
+  }
+
+  val totalStars = remember(levelRecords) { levelRecords.values.sumOf { it.stars.coerceIn(0, 3) } }
+
+  val sorted =
+    remember(entries, selectedCategory) {
+      when (selectedCategory) {
+        LeaderboardCategory.SCORE ->
+          entries.sortedWith(
+            compareByDescending<LeaderboardEntry> { it.score }
+              .thenByDescending { it.distanceMeters }
+              .thenByDescending { it.achievedAtMillis }
+          )
+        LeaderboardCategory.DISTANCE ->
+          entries.sortedWith(
+            compareByDescending<LeaderboardEntry> { it.distanceMeters }
+              .thenByDescending { it.score }
+              .thenByDescending { it.achievedAtMillis }
+          )
+        LeaderboardCategory.COINS ->
+          entries.sortedWith(
+            compareByDescending<LeaderboardEntry> { it.coinsEarned }
+              .thenByDescending { it.score }
+              .thenByDescending { it.achievedAtMillis }
+          )
+      }
+    }
 
   Box(modifier = Modifier.fillMaxSize()) {
     Image(
@@ -111,25 +154,80 @@ fun LeaderboardScreen(
           onBack = onBack,
           modifier = Modifier.weight(1f),
         )
-        IconButton(
-          onClick = onSyncNow,
-          enabled = !isSyncing,
-          modifier =
-            Modifier.padding(end = 14.dp)
-              .testTag("sync_leaderboard_button")
-              .minimumInteractiveComponentSize()
-              .clip(CircleShape)
-              .background(Color.White.copy(alpha = 0.92f))
-              .border(2.dp, CocoaInk, CircleShape),
-        ) {
-          if (isSyncing) {
-            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-          } else {
+        if (entries.isNotEmpty()) {
+          IconButton(
+            onClick = { showClearConfirm = true },
+            modifier =
+              Modifier.padding(end = 14.dp)
+                .testTag("clear_leaderboard_button")
+                .minimumInteractiveComponentSize()
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.92f))
+                .border(2.dp, CocoaInk, CircleShape),
+          ) {
             Icon(
-              imageVector = Icons.Rounded.CloudSync,
-              contentDescription = "Synchronizuj wynik",
-              tint = SkyBlue,
+              imageVector = Icons.Rounded.DeleteOutline,
+              contentDescription = "Wyczyść tablicę wyników",
+              tint = DangerRed,
             )
+          }
+        }
+      }
+
+      // Local player stats & pass-and-play nickname banner
+      Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = Color.White.copy(alpha = 0.92f),
+        modifier =
+          Modifier.fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .border(2.dp, CocoaInk, RoundedCornerShape(20.dp)),
+      ) {
+        Row(
+          modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+          Column(modifier = Modifier.weight(1f)) {
+            Text(
+              text = "Tablica lokalna • ${progress.displayName}",
+              style = MaterialTheme.typography.titleMedium,
+              color = CocoaInk,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+              text =
+                "Rekord: ${progress.bestEndlessScore} pkt • ${progress.bestEndlessDistance} m • $totalStars/15 ★",
+              style = MaterialTheme.typography.bodySmall,
+              color = CocoaMuted,
+            )
+          }
+          Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = SkyBlue.copy(alpha = 0.14f),
+            modifier =
+              Modifier.clip(RoundedCornerShape(14.dp))
+                .clickable(onClick = onOpenSettings)
+                .testTag("leaderboard_change_nick_button"),
+          ) {
+            Row(
+              modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+              Icon(
+                imageVector = Icons.Rounded.Person,
+                contentDescription = "Zmień nick",
+                tint = SkyBlue,
+                modifier = Modifier.size(16.dp),
+              )
+              Text(
+                text = "Nick",
+                style = MaterialTheme.typography.labelLarge,
+                color = SkyBlue,
+              )
+            }
           }
         }
       }
@@ -166,7 +264,7 @@ fun LeaderboardScreen(
                   when (category) {
                     LeaderboardCategory.SCORE -> Icons.Rounded.EmojiEvents
                     LeaderboardCategory.DISTANCE -> Icons.Rounded.Straighten
-                    LeaderboardCategory.STARS -> Icons.Rounded.Star
+                    LeaderboardCategory.COINS -> Icons.Rounded.MonetizationOn
                   },
                 contentDescription = null,
                 tint = if (selected) Color.White else CocoaInk,
@@ -184,172 +282,134 @@ fun LeaderboardScreen(
         }
       }
 
-      when (leaderboardState) {
-        is UiState.Loading -> {
-          Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-              CircularProgressIndicator(color = StrawberryPink)
-              Spacer(modifier = Modifier.height(12.dp))
+      if (sorted.isEmpty()) {
+        Box(
+          modifier = Modifier.fillMaxSize().padding(24.dp),
+          contentAlignment = Alignment.Center,
+        ) {
+          Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = Color.White,
+            modifier = Modifier.border(2.5.dp, CocoaInk, RoundedCornerShape(24.dp)),
+          ) {
+            Column(
+              modifier = Modifier.padding(24.dp),
+              horizontalAlignment = Alignment.CenterHorizontally,
+              verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+              Icon(
+                imageVector = Icons.Rounded.EmojiEvents,
+                contentDescription = null,
+                tint = CoinGoldBorder,
+                modifier = Modifier.size(52.dp),
+              )
               Text(
-                text = "Ładowanie rankingu z chmury...",
-                style = MaterialTheme.typography.bodyLarge,
+                text = "Tablica wyników jest pusta!",
+                style = MaterialTheme.typography.headlineMedium,
+                color = CocoaInk,
+                textAlign = TextAlign.Center,
+              )
+              Text(
+                text =
+                  "Zagraj dowolną rundę, aby zapisać swój wynik. Możesz też zmieniać nick w Ustawieniach i rywalizować ze znajomymi na jednym telefonie!",
+                style = MaterialTheme.typography.bodyMedium,
                 color = CocoaMuted,
+                textAlign = TextAlign.Center,
+              )
+              ArcadePrimaryButton(
+                text = "ZAGRAJ TERAZ",
+                icon = Icons.Rounded.PlayArrow,
+                onClick = onPlayNow,
+                containerColor = StrawberryPink,
+                shadowColor = Color(0xFFB31B54),
+                testTag = "leaderboard_play_now_button",
+              )
+            }
+          }
+        }
+      } else {
+        val myBestIndex =
+          sorted.indexOfFirst { it.displayName.equals(progress.displayName, ignoreCase = true) }
+        val myBestEntry = if (myBestIndex >= 0) sorted[myBestIndex] else null
+
+        if (myBestEntry != null) {
+          Surface(
+            modifier =
+              Modifier.fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp)
+                .border(2.5.dp, MintEmerald, RoundedCornerShape(18.dp)),
+            shape = RoundedCornerShape(18.dp),
+            color = Color(0xFFECFDF5),
+          ) {
+            Row(
+              modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+              Text(
+                text = "Najlepszy Twój bieg: #${myBestIndex + 1} z ${sorted.size}",
+                style = MaterialTheme.typography.titleMedium,
+                color = MintEmerald,
+                fontWeight = FontWeight.Bold,
+              )
+              Text(
+                text = metricLabel(myBestEntry, selectedCategory),
+                style = MaterialTheme.typography.titleMedium,
+                color = CocoaInk,
+                fontWeight = FontWeight.ExtraBold,
               )
             }
           }
         }
 
-        is UiState.Error -> {
-          Box(
-            modifier = Modifier.fillMaxSize().padding(24.dp),
-            contentAlignment = Alignment.Center,
-          ) {
-            Surface(
-              shape = RoundedCornerShape(24.dp),
-              color = Color.White,
-              modifier = Modifier.border(2.5.dp, CocoaInk, RoundedCornerShape(24.dp)),
-            ) {
-              Column(
-                modifier = Modifier.padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-              ) {
-                Text(
-                  text = "Nie udało się pobrać rankingu",
-                  style = MaterialTheme.typography.headlineMedium,
-                  color = DangerRed,
-                  textAlign = TextAlign.Center,
-                )
-                Text(
-                  text = leaderboardState.message,
-                  style = MaterialTheme.typography.bodyMedium,
-                  color = CocoaMuted,
-                  textAlign = TextAlign.Center,
-                )
-                ArcadePrimaryButton(
-                  text = "SPRÓBUJ PONOWNIE",
-                  icon = Icons.Rounded.Refresh,
-                  onClick = onSyncNow,
-                  containerColor = SkyBlue,
-                  shadowColor = Color(0xFF0284C7),
-                  testTag = "retry_leaderboard_button",
-                )
-              }
-            }
-          }
-        }
-
-        is UiState.Success -> {
-          val sorted =
-            remember(leaderboardState.data, selectedCategory) {
-              when (selectedCategory) {
-                LeaderboardCategory.SCORE ->
-                  leaderboardState.data.sortedWith(
-                    compareByDescending<LeaderboardEntry> { it.bestScore }
-                      .thenByDescending { it.bestDistance }
-                  )
-                LeaderboardCategory.DISTANCE ->
-                  leaderboardState.data.sortedWith(
-                    compareByDescending<LeaderboardEntry> { it.bestDistance }
-                      .thenByDescending { it.bestScore }
-                  )
-                LeaderboardCategory.STARS ->
-                  leaderboardState.data.sortedWith(
-                    compareByDescending<LeaderboardEntry> { it.totalStars }
-                      .thenByDescending { it.bestScore }
-                  )
-              }
-            }
-
-          if (sorted.isEmpty()) {
-            Box(
-              modifier = Modifier.fillMaxSize().padding(24.dp),
-              contentAlignment = Alignment.Center,
-            ) {
-              Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = Color.White,
-                modifier = Modifier.border(2.5.dp, CocoaInk, RoundedCornerShape(24.dp)),
-              ) {
-                Column(
-                  modifier = Modifier.padding(24.dp),
-                  horizontalAlignment = Alignment.CenterHorizontally,
-                  verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                  Icon(
-                    imageVector = Icons.Rounded.EmojiEvents,
-                    contentDescription = null,
-                    tint = CoinGoldBorder,
-                    modifier = Modifier.size(48.dp),
-                  )
-                  Text(
-                    text = "Ranking jest jeszcze pusty!",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = CocoaInk,
-                    textAlign = TextAlign.Center,
-                  )
-                  Text(
-                    text = "Zagraj rundę lub zsynchronizuj swój wynik, aby objąć prowadzenie.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = CocoaMuted,
-                    textAlign = TextAlign.Center,
-                  )
-                }
-              }
-            }
-          } else {
-            val myRankIndex = sorted.indexOfFirst { it.userId == currentUserId }
-            val myEntry = if (myRankIndex >= 0) sorted[myRankIndex] else null
-
-            if (myEntry != null) {
-              Surface(
-                modifier =
-                  Modifier.fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp)
-                    .border(2.5.dp, MintEmerald, RoundedCornerShape(18.dp)),
-                shape = RoundedCornerShape(18.dp),
-                color = Color(0xFFECFDF5),
-              ) {
-                Row(
-                  modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                  verticalAlignment = Alignment.CenterVertically,
-                  horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                  Text(
-                    text = "Twoja pozycja: #${myRankIndex + 1} z ${sorted.size}",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MintEmerald,
-                    fontWeight = FontWeight.Bold,
-                  )
-                  Text(
-                    text = metricLabel(myEntry, selectedCategory),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = CocoaInk,
-                    fontWeight = FontWeight.ExtraBold,
-                  )
-                }
-              }
-            }
-
-            LazyColumn(
-              contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-              verticalArrangement = Arrangement.spacedBy(10.dp),
-              modifier = Modifier.fillMaxSize(),
-            ) {
-              itemsIndexed(sorted, key = { _, item -> item.userId.ifBlank { item.id } }) {
-                index,
-                entry ->
-                LeaderboardRowCard(
-                  rank = index + 1,
-                  entry = entry,
-                  isCurrentUser = entry.userId == currentUserId,
-                  category = selectedCategory,
-                )
-              }
-            }
+        LazyColumn(
+          contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+          verticalArrangement = Arrangement.spacedBy(10.dp),
+          modifier = Modifier.fillMaxSize(),
+        ) {
+          itemsIndexed(sorted, key = { index, item -> if (item.id > 0L) item.id else index.toLong() }) {
+            index,
+            entry ->
+            LeaderboardRowCard(
+              rank = index + 1,
+              entry = entry,
+              isCurrentPlayer = entry.displayName.equals(progress.displayName, ignoreCase = true),
+              category = selectedCategory,
+            )
           }
         }
       }
+    }
+
+    StatusToastBanner(
+      message = toastMessage,
+      modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 18.dp),
+    )
+
+    if (showClearConfirm) {
+      AlertDialog(
+        onDismissRequest = { showClearConfirm = false },
+        title = { Text("Wyczyścić tablicę wyników?") },
+        text = {
+          Text(
+            "Usunie to zapisaną listę biegów w rankingu lokalnym. Twoje monety, skiny i ulepszenia pozostaną nietknięte."
+          )
+        },
+        confirmButton = {
+          TextButton(
+            onClick = {
+              showClearConfirm = false
+              onClearLeaderboard()
+            },
+            colors = ButtonDefaults.textButtonColors(contentColor = DangerRed),
+          ) {
+            Text("Wyczyść")
+          }
+        },
+        dismissButton = {
+          TextButton(onClick = { showClearConfirm = false }) { Text("Anuluj") }
+        },
+      )
     }
   }
 }
@@ -358,7 +418,7 @@ fun LeaderboardScreen(
 private fun LeaderboardRowCard(
   rank: Int,
   entry: LeaderboardEntry,
-  isCurrentUser: Boolean,
+  isCurrentPlayer: Boolean,
   category: LeaderboardCategory,
 ) {
   val rankBg =
@@ -369,11 +429,11 @@ private fun LeaderboardRowCard(
       else -> Color(0xFFF3F4F6)
     }
 
-  val borderColor = if (isCurrentUser) MintEmerald else CocoaInk
+  val borderColor = if (isCurrentPlayer) MintEmerald else CocoaInk
 
   Surface(
     shape = RoundedCornerShape(22.dp),
-    color = if (isCurrentUser) Color(0xFFF0FDF4) else Color.White.copy(alpha = 0.96f),
+    color = if (isCurrentPlayer) Color(0xFFF0FDF4) else Color.White.copy(alpha = 0.96f),
     shadowElevation = if (rank <= 3) 5.dp else 2.dp,
     modifier = Modifier.fillMaxWidth().border(2.dp, borderColor, RoundedCornerShape(22.dp)),
   ) {
@@ -417,7 +477,7 @@ private fun LeaderboardRowCard(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),
           )
-          if (isCurrentUser) {
+          if (isCurrentPlayer) {
             Text(
               text = "TY",
               style = MaterialTheme.typography.labelSmall,
@@ -430,9 +490,16 @@ private fun LeaderboardRowCard(
           }
         }
         Text(
-          text = "${entry.bestScore} pkt • ${entry.bestDistance} m • ${entry.totalStars}★",
+          text =
+            buildString {
+              append(entry.modeLabel)
+              if (entry.starsEarned > 0) append(" • ${entry.starsEarned}★")
+              append(" • ${entry.distanceMeters} m")
+            },
           style = MaterialTheme.typography.bodySmall,
           color = CocoaMuted,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
         )
       }
 
@@ -454,7 +521,7 @@ private fun LeaderboardRowCard(
 
 private fun metricLabel(entry: LeaderboardEntry, category: LeaderboardCategory): String =
   when (category) {
-    LeaderboardCategory.SCORE -> "${entry.bestScore} pkt"
-    LeaderboardCategory.DISTANCE -> "${entry.bestDistance} m"
-    LeaderboardCategory.STARS -> "${entry.totalStars}/15 ★"
+    LeaderboardCategory.SCORE -> "${entry.score} pkt"
+    LeaderboardCategory.DISTANCE -> "${entry.distanceMeters} m"
+    LeaderboardCategory.COINS -> "${entry.coinsEarned} monet"
   }

@@ -1,11 +1,11 @@
 package com.example.data
 
 import com.example.model.DonutSkin
+import com.example.model.GameCatalog
+import com.example.model.LeaderboardEntry
 import com.example.model.LevelRecord
-import com.example.model.LevelRecordDoc
 import com.example.model.PlayerProgress
 import com.example.model.UpgradeType
-import com.example.model.UserSaveDoc
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -25,6 +25,24 @@ class ProgressRepository(private val dao: ProgressDao) {
       list.associate { it.levelId to LevelRecord(it.levelId, it.completed, it.stars, it.bestScore) }
     }
 
+  val leaderboardFlow: Flow<List<LeaderboardEntry>> =
+    dao.observeLeaderboard().map { list ->
+      list.map { entity ->
+        LeaderboardEntry(
+          id = entity.id,
+          displayName = entity.displayName,
+          skinId = entity.skinId,
+          score = entity.score,
+          distanceMeters = entity.distanceMeters,
+          coinsEarned = entity.coinsEarned,
+          starsEarned = entity.starsEarned,
+          levelId = entity.levelId,
+          modeLabel = entity.modeLabel,
+          achievedAtMillis = entity.achievedAtMillis,
+        )
+      }
+    }
+
   private suspend fun getOrCreateEntity(): PlayerProgressEntity {
     val existing = dao.getProgressOnce()
     if (existing != null) return existing
@@ -34,133 +52,43 @@ class ProgressRepository(private val dao: ProgressDao) {
   }
 
   suspend fun ensureInitialized() {
-    getOrCreateEntity()
-  }
-
-  suspend fun getSnapshot(): Pair<PlayerProgress, Map<Int, LevelRecord>> {
     val entity = getOrCreateEntity()
-    val records =
-      dao.getAllLevelRecordsOnce().associate {
-        it.levelId to LevelRecord(it.levelId, it.completed, it.stars, it.bestScore)
-      }
-    return entity.toDomain() to records
-  }
-
-  suspend fun getLastSyncedUid(): String = getOrCreateEntity().lastSyncedUid
-
-  suspend fun setLastSyncedUid(uid: String) {
-    val current = getOrCreateEntity()
-    dao.upsertProgress(current.copy(lastSyncedUid = uid))
-  }
-
-  suspend fun resetLocalForAccountSwitch(newUid: String, defaultDisplayName: String) {
-    dao.clearAllLevelRecords()
-    dao.upsertProgress(
-      PlayerProgressEntity(
-        displayName = defaultDisplayName.take(40).ifBlank { "Lukrowy Pączek" },
-        lastSyncedUid = newUid,
-      )
-    )
-  }
-
-  suspend fun applyCloudState(
-    uid: String,
-    cloudSave: UserSaveDoc,
-    cloudRecords: List<LevelRecordDoc>,
-  ): Pair<PlayerProgress, Map<Int, LevelRecord>> {
-    val current = getOrCreateEntity()
-    val sameAccount = current.lastSyncedUid.isBlank() || current.lastSyncedUid == uid
-
-    val localSkins =
-      if (sameAccount) {
-        current.unlockedSkinsCsv.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
-      } else {
-        emptySet()
-      }
-    val mergedSkins =
-      (cloudSave.unlockedSkins.filter { it.isNotBlank() }.toSet() + localSkins + DonutSkin.STRAWBERRY.id)
-
-    val mergedEntity =
-      if (sameAccount && current.totalCoinsCollected > cloudSave.totalCoinsCollected.toInt()) {
-        // Offline progress is newer than cloud; preserve higher records and merge unlocks
-        current.copy(
-          displayName = cloudSave.displayName.ifBlank { current.displayName }.take(40),
-          coins = maxOf(current.coins, cloudSave.coins.toInt().coerceAtLeast(0)),
-          bestEndlessScore =
-            maxOf(current.bestEndlessScore, cloudSave.bestEndlessScore.toInt().coerceAtLeast(0)),
-          bestEndlessDistance =
-            maxOf(
-              current.bestEndlessDistance,
-              cloudSave.bestEndlessDistance.toInt().coerceAtLeast(0),
-            ),
-          totalCoinsCollected =
-            maxOf(current.totalCoinsCollected, cloudSave.totalCoinsCollected.toInt().coerceAtLeast(0)),
-          highestUnlockedLevel =
-            maxOf(
-              current.highestUnlockedLevel,
-              cloudSave.highestUnlockedLevel.toInt().coerceIn(1, 5),
-            ),
-          unlockedSkinsCsv = mergedSkins.joinToString(","),
-          equippedSkinId =
-            cloudSave.equippedSkinId.ifBlank { current.equippedSkinId },
-          jumpLevel = maxOf(current.jumpLevel, cloudSave.jumpLevel.toInt().coerceIn(0, 5)),
-          doubleJumpLevel =
-            maxOf(current.doubleJumpLevel, cloudSave.doubleJumpLevel.toInt().coerceIn(0, 5)),
-          magnetLevel = maxOf(current.magnetLevel, cloudSave.magnetLevel.toInt().coerceIn(0, 5)),
-          heartLevel = maxOf(current.heartLevel, cloudSave.heartLevel.toInt().coerceIn(0, 5)),
-          coinMultiplierLevel =
-            maxOf(
-              current.coinMultiplierLevel,
-              cloudSave.coinMultiplierLevel.toInt().coerceIn(0, 5),
-            ),
-          soundEnabled = cloudSave.soundEnabled,
-          leftHandedControls = cloudSave.leftHandedControls,
-          tapToJump = cloudSave.tapToJump,
-          lastSyncedUid = uid,
-        )
-      } else {
-        PlayerProgressEntity(
-          id = 1,
-          displayName = cloudSave.displayName.ifBlank { "Lukrowy Pączek" }.take(40),
-          coins = cloudSave.coins.toInt().coerceAtLeast(0),
-          bestEndlessScore = cloudSave.bestEndlessScore.toInt().coerceAtLeast(0),
-          bestEndlessDistance = cloudSave.bestEndlessDistance.toInt().coerceAtLeast(0),
-          totalCoinsCollected = cloudSave.totalCoinsCollected.toInt().coerceAtLeast(0),
-          highestUnlockedLevel = cloudSave.highestUnlockedLevel.toInt().coerceIn(1, 5),
-          unlockedSkinsCsv = mergedSkins.joinToString(","),
-          equippedSkinId = cloudSave.equippedSkinId.ifBlank { DonutSkin.STRAWBERRY.id },
-          jumpLevel = cloudSave.jumpLevel.toInt().coerceIn(0, 5),
-          doubleJumpLevel = cloudSave.doubleJumpLevel.toInt().coerceIn(0, 5),
-          magnetLevel = cloudSave.magnetLevel.toInt().coerceIn(0, 5),
-          heartLevel = cloudSave.heartLevel.toInt().coerceIn(0, 5),
-          coinMultiplierLevel = cloudSave.coinMultiplierLevel.toInt().coerceIn(0, 5),
-          soundEnabled = cloudSave.soundEnabled,
-          leftHandedControls = cloudSave.leftHandedControls,
-          tapToJump = cloudSave.tapToJump,
-          lastSyncedUid = uid,
-        )
-      }
-    dao.upsertProgress(mergedEntity)
-
-    if (!sameAccount) {
-      dao.clearAllLevelRecords()
-    }
-    for (doc in cloudRecords) {
-      val lvl = doc.levelId.toInt()
-      if (lvl in 1..5) {
-        val localRec = if (sameAccount) dao.getLevelRecord(lvl) else null
-        dao.upsertLevelRecord(
-          LevelRecordEntity(
-            levelId = lvl,
-            completed = doc.completed || (localRec?.completed == true),
-            stars = maxOf(doc.stars.toInt().coerceIn(0, 3), localRec?.stars ?: 0),
-            bestScore = maxOf(doc.bestScore.toInt().coerceAtLeast(0), localRec?.bestScore ?: 0),
+    if (dao.getLeaderboardCount() == 0) {
+      val now = System.currentTimeMillis()
+      if (entity.bestEndlessScore > 0 || entity.bestEndlessDistance > 0) {
+        dao.insertLeaderboardEntry(
+          LeaderboardEntryEntity(
+            displayName = entity.displayName.ifBlank { "Lukrowy Pączek" },
+            skinId = entity.equippedSkinId,
+            score = entity.bestEndlessScore,
+            distanceMeters = entity.bestEndlessDistance,
+            coinsEarned = 0,
+            starsEarned = 0,
+            levelId = 0,
+            modeLabel = "Tryb Nieskończony",
+            achievedAtMillis = now,
           )
         )
       }
+      val levelRecords = dao.getAllLevelRecordsOnce()
+      for (rec in levelRecords) {
+        if (rec.bestScore > 0) {
+          dao.insertLeaderboardEntry(
+            LeaderboardEntryEntity(
+              displayName = entity.displayName.ifBlank { "Lukrowy Pączek" },
+              skinId = entity.equippedSkinId,
+              score = rec.bestScore,
+              distanceMeters = GameCatalog.getLevel(rec.levelId).targetDistanceMeters,
+              coinsEarned = 0,
+              starsEarned = rec.stars,
+              levelId = rec.levelId,
+              modeLabel = GameCatalog.getLevel(rec.levelId).name,
+              achievedAtMillis = now,
+            )
+          )
+        }
+      }
     }
-
-    return getSnapshot()
   }
 
   suspend fun recordRunResult(
@@ -172,16 +100,19 @@ class ProgressRepository(private val dao: ProgressDao) {
     stars: Int,
   ) {
     val current = getOrCreateEntity()
-    val updatedCoins = current.coins + earnedCoins.coerceAtLeast(0)
-    val updatedTotalCoins = current.totalCoinsCollected + earnedCoins.coerceAtLeast(0)
+    val safeCoins = earnedCoins.coerceAtLeast(0)
+    val safeScore = score.coerceAtLeast(0)
+    val safeDistance = distanceMeters.coerceAtLeast(0)
+    val updatedCoins = current.coins + safeCoins
+    val updatedTotalCoins = current.totalCoinsCollected + safeCoins
 
     if (levelId == 0) {
       dao.upsertProgress(
         current.copy(
           coins = updatedCoins,
           totalCoinsCollected = updatedTotalCoins,
-          bestEndlessScore = maxOf(current.bestEndlessScore, score),
-          bestEndlessDistance = maxOf(current.bestEndlessDistance, distanceMeters),
+          bestEndlessScore = maxOf(current.bestEndlessScore, safeScore),
+          bestEndlessDistance = maxOf(current.bestEndlessDistance, safeDistance),
         )
       )
     } else {
@@ -204,10 +135,33 @@ class ProgressRepository(private val dao: ProgressDao) {
           levelId = levelId,
           completed = (existingRecord?.completed == true) || completed,
           stars = maxOf(existingRecord?.stars ?: 0, stars),
-          bestScore = maxOf(existingRecord?.bestScore ?: 0, score),
+          bestScore = maxOf(existingRecord?.bestScore ?: 0, safeScore),
         )
       )
     }
+
+    if (safeScore > 0 || safeDistance > 0 || safeCoins > 0) {
+      val modeLabel =
+        if (levelId == 0) "Tryb Nieskończony"
+        else "Poziom $levelId: ${GameCatalog.getLevel(levelId).name}"
+      dao.insertLeaderboardEntry(
+        LeaderboardEntryEntity(
+          displayName = current.displayName.ifBlank { "Lukrowy Pączek" },
+          skinId = current.equippedSkinId,
+          score = safeScore,
+          distanceMeters = safeDistance,
+          coinsEarned = safeCoins,
+          starsEarned = if (levelId == 0) 0 else stars.coerceIn(0, 3),
+          levelId = levelId,
+          modeLabel = modeLabel,
+          achievedAtMillis = System.currentTimeMillis(),
+        )
+      )
+    }
+  }
+
+  suspend fun clearLeaderboard() {
+    dao.clearLeaderboard()
   }
 
   suspend fun unlockOrEquipSkin(skin: DonutSkin): Boolean {

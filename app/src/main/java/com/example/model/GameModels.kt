@@ -1,11 +1,6 @@
 package com.example.model
 
-import androidx.annotation.Keep
 import androidx.compose.ui.graphics.Color
-import com.google.firebase.Timestamp
-import com.google.firebase.firestore.DocumentId
-import com.google.firebase.firestore.IgnoreExtraProperties
-import com.google.firebase.firestore.ServerTimestamp
 
 enum class SkinSprinkleStyle {
   RAINBOW_SPRINKLES,
@@ -237,58 +232,17 @@ data class LevelRecord(
   val bestScore: Int = 0,
 )
 
-@Keep
-@IgnoreExtraProperties
-data class UserSaveDoc(
-  @DocumentId val id: String = "",
-  val userId: String = "",
-  val displayName: String = "Lukrowy Pączek",
-  val coins: Long = 0L,
-  val bestEndlessScore: Long = 0L,
-  val bestEndlessDistance: Long = 0L,
-  val totalCoinsCollected: Long = 0L,
-  val highestUnlockedLevel: Long = 1L,
-  val unlockedSkins: List<String> = listOf(DonutSkin.STRAWBERRY.id),
-  val equippedSkinId: String = DonutSkin.STRAWBERRY.id,
-  val jumpLevel: Long = 0L,
-  val doubleJumpLevel: Long = 1L,
-  val magnetLevel: Long = 0L,
-  val heartLevel: Long = 0L,
-  val coinMultiplierLevel: Long = 0L,
-  val soundEnabled: Boolean = true,
-  val leftHandedControls: Boolean = false,
-  val tapToJump: Boolean = false,
-  @ServerTimestamp val createdAt: Timestamp? = null,
-  @ServerTimestamp val updatedAt: Timestamp? = null,
-)
-
-@Keep
-@IgnoreExtraProperties
-data class LevelRecordDoc(
-  @DocumentId val id: String = "",
-  val userId: String = "",
-  val levelId: Long = 1L,
-  val completed: Boolean = false,
-  val stars: Long = 0L,
-  val bestScore: Long = 0L,
-  @ServerTimestamp val createdAt: Timestamp? = null,
-  @ServerTimestamp val updatedAt: Timestamp? = null,
-)
-
-@Keep
-@IgnoreExtraProperties
 data class LeaderboardEntry(
-  @DocumentId val id: String = "",
-  val userId: String = "",
+  val id: Long = 0L,
   val displayName: String = "Lukrowy Pączek",
   val skinId: String = DonutSkin.STRAWBERRY.id,
-  val bestScore: Long = 0L,
-  val bestDistance: Long = 0L,
-  val totalStars: Long = 0L,
-  val totalCoins: Long = 0L,
-  val visibility: String = "public",
-  @ServerTimestamp val createdAt: Timestamp? = null,
-  @ServerTimestamp val updatedAt: Timestamp? = null,
+  val score: Int = 0,
+  val distanceMeters: Int = 0,
+  val coinsEarned: Int = 0,
+  val starsEarned: Int = 0,
+  val levelId: Int = 0,
+  val modeLabel: String = "Tryb Nieskończony",
+  val achievedAtMillis: Long = 0L,
 ) {
   val skin: DonutSkin
     get() = DonutSkin.fromId(skinId)
@@ -297,13 +251,7 @@ data class LeaderboardEntry(
 enum class LeaderboardCategory(val label: String) {
   SCORE("Wynik"),
   DISTANCE("Dystans"),
-  STARS("Gwiazdki"),
-}
-
-sealed interface UiState<out T> {
-  data object Loading : UiState<Nothing>
-  data class Success<T>(val data: T) : UiState<T>
-  data class Error(val message: String) : UiState<Nothing>
+  COINS("Monety"),
 }
 
 enum class SkyTheme(

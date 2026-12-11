@@ -89,8 +89,14 @@ class GameLogicTest {
     assertTrue(progress.tapToJump)
     assertEquals("Lukrowy Pączek", progress.displayName)
 
-    val entry = com.example.model.LeaderboardEntry(skinId = "golden")
+    val entry =
+      com.example.model.LeaderboardEntry(
+        skinId = "golden",
+        score = 450,
+        distanceMeters = 210,
+      )
     assertEquals(DonutSkin.GOLDEN, entry.skin)
-    assertEquals("public", entry.visibility)
+    assertEquals(450, entry.score)
+    assertEquals(210, entry.distanceMeters)
   }
 }

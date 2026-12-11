@@ -6,7 +6,7 @@
 - **Pełny opis:**
   > Wskocz w słodką podniebną przygodę w **Pączek Jump**!
   >
-  > Steruj uroczym lukrowanym pączkiem, skacz po miękkich, ruchomych i sprężystych chmurkach, omijaj burzowe przeszkody i kolce oraz wskakuj na marudne rogaliki, aby zdobywać dodatkowe monety!
+  > Steruj uroczym lukrowanym pączkiem, skacz po miękkich, ruchomych i sprężystych chmurkach, omijaj burzowe przeszkody i kolce oraz wskakuj na marudne rogaliki, aby zdobywać dodatkowe monety i budować serię combo!
   >
   > **Co czeka na Ciebie w grze:**
   > - **5 zróżnicowanych poziomów przygody** z metą przy tęczowej fladze i oceną do 3 gwiazdek
@@ -14,17 +14,14 @@
   > - **8 wyjątkowych skinów pączusia** (m.in. Truskawkowy, Czekoladowy Król, Matcha Zen, Złoty Mistrz)
   > - **5 ulepszeń mocy**: wyższy skok, podwójny skok w powietrzu, magnes na monety, dodatkowe serduszka i mnożnik monet
   > - **Bloki z niespodziankami `?`** skrywające monety oraz czasowe tarcze i magnesy
-  > - **Globalny Ranking Graczy i zapis w chmurze Firebase** po zalogowaniu kontem Google
+  > - **Lokalny Ranking Graczy**: bij własne rekordy lub zmieniaj nick i rywalizuj ze znajomymi na jednym telefonie
   > - **Konfigurowalne sterowanie**: zamiana stron (lewa/prawa) oraz tryb skoku dotknięciem ekranu
-  > - Płynna rozgrywka w 60 FPS z automatycznym zapisem lokalnie i w chmurze
+  > - Płynna rozgrywka w 60 FPS offline, bez logowania i bez reklam
 
 ## 2. Bezpieczeństwo danych (Data Safety) i Polityka Prywatności
 - **Polityka prywatności:** W ustawieniach repozytorium na GitHubie włącz **Settings → Pages → Branch: `main` / Folder: `/docs`**. Link będzie miał postać:
   `https://TWOJ_LOGIN.github.io/NAZWA_REPO/privacy-policy.html`
-- **Formularz Data Safety (Google Play):** Ponieważ gra korzysta z logowania Google i rankingu w Firebase Firestore, zaznacz:
-  - Zbierane dane: **Informacje osobiste (Nazwa/Nick, User ID)** oraz **Aktywność w aplikacji / Dane gry (wyniki, postępy)**.
-  - Dane są szyfrowane w tranzycie (`HTTPS/TLS`), służą wyłącznie do funkcji aplikacji (zapis w chmurze, ranking) i nie są sprzedawane ani używane do reklam.
-  - Pamiętaj też, aby po skonfigurowaniu podpisywania Release / Play App Signing dodać odciski **SHA-1 / SHA-256** klucza Play App Signing w konsoli Firebase (Project Settings → Android app), aby logowanie Google działało również w wersji pobranej ze sklepu Google Play!
+- **Formularz Data Safety (Google Play):** Ponieważ gra działa w pełni offline i nie wysyła danych poza urządzenie, w formularzu Google Play zaznacz **„Nie — moja aplikacja nie zbiera ani nie udostępnia danych użytkowników”** (No, this app does not collect or share user data).
 
 ## 3. Wygenerowanie klucza podpisującego (Upload Keystore) dla GitHub Actions
 Aby GitHub automatycznie generował podpisany plik **`.aab`** do Google Play:

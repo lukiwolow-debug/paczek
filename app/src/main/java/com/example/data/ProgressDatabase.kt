@@ -44,6 +44,20 @@ data class LevelRecordEntity(
   val bestScore: Int = 0,
 )
 
+@Entity(tableName = "leaderboard_entries")
+data class LeaderboardEntryEntity(
+  @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+  val displayName: String,
+  val skinId: String,
+  val score: Int,
+  val distanceMeters: Int,
+  val coinsEarned: Int,
+  val starsEarned: Int,
+  val levelId: Int,
+  val modeLabel: String,
+  val achievedAtMillis: Long,
+)
+
 @Dao
 interface ProgressDao {
   @Query("SELECT * FROM player_progress WHERE id = 1")
@@ -67,13 +81,22 @@ interface ProgressDao {
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   suspend fun upsertLevelRecord(record: LevelRecordEntity)
 
-  @Query("DELETE FROM level_records")
-  suspend fun clearAllLevelRecords()
+  @Query("SELECT * FROM leaderboard_entries ORDER BY score DESC, achievedAtMillis DESC LIMIT 100")
+  fun observeLeaderboard(): Flow<List<LeaderboardEntryEntity>>
+
+  @Query("SELECT COUNT(*) FROM leaderboard_entries")
+  suspend fun getLeaderboardCount(): Int
+
+  @Insert(onConflict = OnConflictStrategy.REPLACE)
+  suspend fun insertLeaderboardEntry(entry: LeaderboardEntryEntity)
+
+  @Query("DELETE FROM leaderboard_entries")
+  suspend fun clearLeaderboard()
 }
 
 @Database(
-  entities = [PlayerProgressEntity::class, LevelRecordEntity::class],
-  version = 2,
+  entities = [PlayerProgressEntity::class, LevelRecordEntity::class, LeaderboardEntryEntity::class],
+  version = 3,
   exportSchema = false,
 )
 abstract class PaczekDatabase : RoomDatabase() {
@@ -96,6 +119,28 @@ abstract class PaczekDatabase : RoomDatabase() {
         }
       }
 
+    private val MIGRATION_2_3 =
+      object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+          db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `leaderboard_entries` (
+              `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+              `displayName` TEXT NOT NULL,
+              `skinId` TEXT NOT NULL,
+              `score` INTEGER NOT NULL,
+              `distanceMeters` INTEGER NOT NULL,
+              `coinsEarned` INTEGER NOT NULL,
+              `starsEarned` INTEGER NOT NULL,
+              `levelId` INTEGER NOT NULL,
+              `modeLabel` TEXT NOT NULL,
+              `achievedAtMillis` INTEGER NOT NULL
+            )
+            """.trimIndent()
+          )
+        }
+      }
+
     fun getInstance(context: Context): PaczekDatabase =
       INSTANCE
         ?: synchronized(this) {
@@ -105,7 +150,7 @@ abstract class PaczekDatabase : RoomDatabase() {
                 PaczekDatabase::class.java,
                 "paczek_jump_db",
               )
-              .addMigrations(MIGRATION_1_2)
+              .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
               .build()
               .also { INSTANCE = it }
         }
