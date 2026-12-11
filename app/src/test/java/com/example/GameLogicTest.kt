@@ -81,4 +81,16 @@ class GameLogicTest {
     engine.update(0.016f, 460f)
     assertEquals(pausedX, engine.player.x, 0.001f)
   }
+
+  @Test
+  fun controlPreferencesAndLeaderboardEntry_haveSafeDefaults() {
+    val progress = PlayerProgress(leftHandedControls = true, tapToJump = true)
+    assertTrue(progress.leftHandedControls)
+    assertTrue(progress.tapToJump)
+    assertEquals("Lukrowy Pączek", progress.displayName)
+
+    val entry = com.example.model.LeaderboardEntry(skinId = "golden")
+    assertEquals(DonutSkin.GOLDEN, entry.skin)
+    assertEquals("public", entry.visibility)
+  }
 }

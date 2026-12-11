@@ -14,12 +14,17 @@
   > - **8 wyjątkowych skinów pączusia** (m.in. Truskawkowy, Czekoladowy Król, Matcha Zen, Złoty Mistrz)
   > - **5 ulepszeń mocy**: wyższy skok, podwójny skok w powietrzu, magnes na monety, dodatkowe serduszka i mnożnik monet
   > - **Bloki z niespodziankami `?`** skrywające monety oraz czasowe tarcze i magnesy
-  > - Płynna rozgrywka w 60 FPS i automatyczny zapis postępów na urządzeniu
+  > - **Globalny Ranking Graczy i zapis w chmurze Firebase** po zalogowaniu kontem Google
+  > - **Konfigurowalne sterowanie**: zamiana stron (lewa/prawa) oraz tryb skoku dotknięciem ekranu
+  > - Płynna rozgrywka w 60 FPS z automatycznym zapisem lokalnie i w chmurze
 
 ## 2. Bezpieczeństwo danych (Data Safety) i Polityka Prywatności
 - **Polityka prywatności:** W ustawieniach repozytorium na GitHubie włącz **Settings → Pages → Branch: `main` / Folder: `/docs`**. Link będzie miał postać:
   `https://TWOJ_LOGIN.github.io/NAZWA_REPO/privacy-policy.html`
-- **Formularz Data Safety:** Zaznacz, że aplikacja **nie zbiera ani nie udostępnia danych użytkowników**.
+- **Formularz Data Safety (Google Play):** Ponieważ gra korzysta z logowania Google i rankingu w Firebase Firestore, zaznacz:
+  - Zbierane dane: **Informacje osobiste (Nazwa/Nick, User ID)** oraz **Aktywność w aplikacji / Dane gry (wyniki, postępy)**.
+  - Dane są szyfrowane w tranzycie (`HTTPS/TLS`), służą wyłącznie do funkcji aplikacji (zapis w chmurze, ranking) i nie są sprzedawane ani używane do reklam.
+  - Pamiętaj też, aby po skonfigurowaniu podpisywania Release / Play App Signing dodać odciski **SHA-1 / SHA-256** klucza Play App Signing w konsoli Firebase (Project Settings → Android app), aby logowanie Google działało również w wersji pobranej ze sklepu Google Play!
 
 ## 3. Wygenerowanie klucza podpisującego (Upload Keystore) dla GitHub Actions
 Aby GitHub automatycznie generował podpisany plik **`.aab`** do Google Play:

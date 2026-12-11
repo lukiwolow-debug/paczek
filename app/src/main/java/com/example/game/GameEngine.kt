@@ -67,6 +67,8 @@ class GameEngine(
   private var starsEarned: Int = 0
   private var finishedDispatched = false
   private var dynamicIdSeed = 500_000
+  private var stompCombo: Int = 0
+  private var stompComboTimer: Float = 0f
 
   var moveLeftHeld: Boolean = false
   var moveRightHeld: Boolean = false
@@ -128,6 +130,10 @@ class GameEngine(
     if (phase != GamePhase.PLAYING) return
     val dt = rawDt.coerceIn(0.001f, 0.032f)
     worldTime += dt
+    if (stompComboTimer > 0f) {
+      stompComboTimer = (stompComboTimer - dt).coerceAtLeast(0f)
+      if (stompComboTimer == 0f) stompCombo = 0
+    }
 
     generator.extendWorldUpTo(cameraX + visibleWorldWidth + 900f, clouds, blocks, coins, enemies)
 
@@ -603,12 +609,17 @@ class GameEngine(
           player.airJumpsRemaining = if (progress.doubleJumpLevel > 0) 1 else 0
           player.scaleX = 1.25f
           player.scaleY = 0.78f
-          coinsCollected += 5
-          score += 120
+          stompCombo = (stompCombo + 1).coerceAtMost(5)
+          stompComboTimer = 2.4f
+          val coinReward = 5 + (stompCombo - 1) * 2
+          coinsCollected += coinReward
+          score += 120 * stompCombo
           soundEngine.play(SoundEffect.STOMP)
           onHaptic(false)
-          spawnBurst(ex, ey, Color(0xFFFFA726), 12)
-          addFloatingText(ex, enemy.y - 10f, "+5 SKOK!", Color(0xFFFFD12E))
+          spawnBurst(ex, ey, Color(0xFFFFA726), 12 + stompCombo * 2)
+          val label =
+            if (stompCombo > 1) "+$coinReward COMBO x$stompCombo!" else "+$coinReward SKOK!"
+          addFloatingText(ex, enemy.y - 10f, label, Color(0xFFFFD12E))
         } else {
           damagePlayer(knockUp = true)
         }

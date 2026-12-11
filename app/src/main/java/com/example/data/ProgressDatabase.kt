@@ -10,11 +10,14 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "player_progress")
 data class PlayerProgressEntity(
   @PrimaryKey val id: Int = 1,
+  val displayName: String = "Lukrowy Pączek",
   val coins: Int = 0,
   val bestEndlessScore: Int = 0,
   val bestEndlessDistance: Int = 0,
@@ -28,6 +31,9 @@ data class PlayerProgressEntity(
   val heartLevel: Int = 0,
   val coinMultiplierLevel: Int = 0,
   val soundEnabled: Boolean = true,
+  val leftHandedControls: Boolean = false,
+  val tapToJump: Boolean = false,
+  val lastSyncedUid: String = "",
 )
 
 @Entity(tableName = "level_records")
@@ -55,13 +61,19 @@ interface ProgressDao {
   @Query("SELECT * FROM level_records WHERE levelId = :levelId")
   suspend fun getLevelRecord(levelId: Int): LevelRecordEntity?
 
+  @Query("SELECT * FROM level_records ORDER BY levelId ASC")
+  suspend fun getAllLevelRecordsOnce(): List<LevelRecordEntity>
+
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   suspend fun upsertLevelRecord(record: LevelRecordEntity)
+
+  @Query("DELETE FROM level_records")
+  suspend fun clearAllLevelRecords()
 }
 
 @Database(
   entities = [PlayerProgressEntity::class, LevelRecordEntity::class],
-  version = 1,
+  version = 2,
   exportSchema = false,
 )
 abstract class PaczekDatabase : RoomDatabase() {
@@ -69,6 +81,20 @@ abstract class PaczekDatabase : RoomDatabase() {
 
   companion object {
     @Volatile private var INSTANCE: PaczekDatabase? = null
+
+    private val MIGRATION_1_2 =
+      object : Migration(1, 2) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+          db.execSQL(
+            "ALTER TABLE player_progress ADD COLUMN displayName TEXT NOT NULL DEFAULT 'Lukrowy Pączek'"
+          )
+          db.execSQL(
+            "ALTER TABLE player_progress ADD COLUMN leftHandedControls INTEGER NOT NULL DEFAULT 0"
+          )
+          db.execSQL("ALTER TABLE player_progress ADD COLUMN tapToJump INTEGER NOT NULL DEFAULT 0")
+          db.execSQL("ALTER TABLE player_progress ADD COLUMN lastSyncedUid TEXT NOT NULL DEFAULT ''")
+        }
+      }
 
     fun getInstance(context: Context): PaczekDatabase =
       INSTANCE
@@ -79,6 +105,7 @@ abstract class PaczekDatabase : RoomDatabase() {
                 PaczekDatabase::class.java,
                 "paczek_jump_db",
               )
+              .addMigrations(MIGRATION_1_2)
               .build()
               .also { INSTANCE = it }
         }

@@ -27,39 +27,46 @@
 <body>
   <div class="card">
     <h1>Polityka Prywatności — Pączek Jump</h1>
-    <p><strong>Data ostatniej aktualizacji:</strong> 10 grudnia 2026 r.</p>
+    <p><strong>Data ostatniej aktualizacji:</strong> 11 grudnia 2026 r.</p>
 
-    <h2>1. Zbieranie danych</h2>
+    <h2>1. Zakres przetwarzanych danych</h2>
     <p>
-      Gra <strong>Pączek Jump</strong> działa w całości lokalnie na Twoim urządzeniu.
-      Aplikacja <strong>nie zbiera, nie przechowuje ani nie udostępnia</strong> żadnych danych
-      osobowych, danych lokalizacyjnych, identyfikatorów reklamowych ani danych analitycznych.
+      Gra <strong>Pączek Jump</strong> wykorzystuje logowanie Google (Firebase Authentication) oraz
+      bazę danych Cloud Firestore w celu zapisywania postępów gry w chmurze i prowadzenia rankingu graczy.
+      Przetwarzane są wyłącznie:
+    </p>
+    <ul>
+      <li>Identyfikator konta użytkownika (UID) powiązany z logowaniem Google.</li>
+      <li>Wybrany przez gracza publiczny nick, aktualny skin pączka oraz wyniki (punkty, dystans, gwiazdki, monety) widoczne w rankingu graczy.</li>
+      <li>Postępy w grze i ustawienia sterowania zapisane na prywatnym koncie gracza oraz lokalnie na urządzeniu.</li>
+    </ul>
+
+    <h2>2. Cel i bezpieczeństwo danych</h2>
+    <p>
+      Dane są używane wyłącznie do synchronizacji zapisu gry między urządzeniami oraz wyświetlania
+      tabeli wyników. Aplikacja <strong>nie sprzedaje danych</strong>, nie wyświetla reklam stron trzecich
+      i nie korzysta z zewnętrznych narzędzi śledzących.
     </p>
 
-    <h2>2. Zapisywanie postępów w grze</h2>
+    <h2>3. Usuwanie danych i wylogowanie</h2>
     <p>
-      Informacje o zebranych monetach, odblokowanych skinach, ulepszeniach oraz najlepszych wynikach
-      zapisywane są wyłącznie w lokalnej bazie danych na urządzeniu użytkownika i mogą zostać
-      usunięte w dowolnym momencie poprzez wyczyszczenie danych aplikacji lub jej odinstalowanie.
-    </p>
-
-    <h2>3. Reklamy i usługi zewnętrzne</h2>
-    <p>
-      Aplikacja nie zawiera reklam stron trzecich ani zewnętrznych modułów śledzących (SDK).
+      Gracz może w dowolnym momencie zmienić swój publiczny nick, wylogować się w ekranie Ustawień
+      lub zażądać usunięcia swojego konta i danych z bazy danych kontaktując się z twórcą.
     </p>
 
     <h2>4. Kontakt</h2>
     <p>
-      W razie pytań dotyczących polityki prywatności skontaktuj się z twórcą gry poprzez stronę
-      repozytorium lub adres kontaktowy podany na karcie aplikacji w sklepie Google Play.
+      W razie pytań dotyczących prywatności lub prośby o usunięcie danych skontaktuj się poprzez
+      adres e-mail podany na karcie aplikacji w sklepie Google Play.
     </p>
 
     <hr />
     <h2>Privacy Policy (English Summary)</h2>
     <p>
-      <strong>Pączek Jump</strong> operates completely offline and does not collect, share, or sell
-      any personal data, analytics, or advertising identifiers. Game progress (coins, skins,
-      upgrades, and scores) is stored solely on the user's device.
+      <strong>Pączek Jump</strong> uses Google Sign-In (Firebase Authentication) and Cloud Firestore
+      strictly to save player progress (coins, skins, upgrades, control preferences) and display the
+      in-game player leaderboard (public nickname, equipped skin, scores, distance, and stars).
+      No third-party ads or analytics trackers are used, and user data is never sold.
     </p>
   </div>
 </body>

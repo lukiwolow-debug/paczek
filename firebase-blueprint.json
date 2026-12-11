@@ -1,0 +1,109 @@
+{
+  "entities": {
+    "UserSave": {
+      "title": "UserSave",
+      "description": "Private player progress, unlocked skins, upgrades, and control preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "Player nickname (1-40 chars)." },
+        "coins": { "type": "integer", "description": "Current coin balance." },
+        "bestEndlessScore": { "type": "integer", "description": "Best Endless mode score." },
+        "bestEndlessDistance": { "type": "integer", "description": "Best Endless mode distance in meters." },
+        "totalCoinsCollected": { "type": "integer", "description": "Lifetime coins collected." },
+        "highestUnlockedLevel": { "type": "integer", "description": "Highest unlocked campaign level (1-5)." },
+        "unlockedSkins": { "type": "array", "description": "List of unlocked DonutSkin IDs." },
+        "equippedSkinId": { "type": "string", "description": "Currently equipped DonutSkin ID." },
+        "jumpLevel": { "type": "integer", "description": "Jump power upgrade level (0-5)." },
+        "doubleJumpLevel": { "type": "integer", "description": "Double jump upgrade level (0-5)." },
+        "magnetLevel": { "type": "integer", "description": "Coin magnet upgrade level (0-5)." },
+        "heartLevel": { "type": "integer", "description": "Extra hearts upgrade level (0-5)." },
+        "coinMultiplierLevel": { "type": "integer", "description": "Coin multiplier upgrade level (0-5)." },
+        "soundEnabled": { "type": "boolean", "description": "Whether game sound effects are enabled." },
+        "leftHandedControls": { "type": "boolean", "description": "Swap left/right controls placement." },
+        "tapToJump": { "type": "boolean", "description": "Jump by tapping anywhere on gameplay area." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set on update." }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "coins",
+        "bestEndlessScore",
+        "bestEndlessDistance",
+        "totalCoinsCollected",
+        "highestUnlockedLevel",
+        "unlockedSkins",
+        "equippedSkinId",
+        "jumpLevel",
+        "doubleJumpLevel",
+        "magnetLevel",
+        "heartLevel",
+        "coinMultiplierLevel",
+        "soundEnabled",
+        "leftHandedControls",
+        "tapToJump",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LevelProgressRecord": {
+      "title": "LevelProgressRecord",
+      "description": "Per-level completion, star rating, and best score.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "levelId": { "type": "integer", "description": "Campaign level number (1-5)." },
+        "completed": { "type": "boolean", "description": "Whether level has been completed." },
+        "stars": { "type": "integer", "description": "Best star rating earned (0-3)." },
+        "bestScore": { "type": "integer", "description": "Best score achieved on this level." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set on update." }
+      },
+      "required": ["userId", "levelId", "completed", "stars", "bestScore", "createdAt", "updatedAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public leaderboard standing for a player.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the player." },
+        "displayName": { "type": "string", "description": "Public player nickname (1-40 chars)." },
+        "skinId": { "type": "string", "description": "Equipped DonutSkin ID for avatar display." },
+        "bestScore": { "type": "integer", "description": "Player's highest recorded score." },
+        "bestDistance": { "type": "integer", "description": "Player's longest recorded distance in meters." },
+        "totalStars": { "type": "integer", "description": "Total campaign stars earned (0-15)." },
+        "totalCoins": { "type": "integer", "description": "Lifetime coins collected." },
+        "visibility": { "type": "string", "enum": ["public"], "description": "Visibility scope." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set on update." }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "skinId",
+        "bestScore",
+        "bestDistance",
+        "totalStars",
+        "totalCoins",
+        "visibility",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserSave" },
+      "description": "Private player save state and preferences keyed by Firebase Auth UID."
+    },
+    "/users/{userId}/levelRecords/{levelId}": {
+      "schema": { "$ref": "#/entities/LevelProgressRecord" },
+      "description": "Campaign level records owned by the authenticated player."
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Global leaderboard entries readable by authenticated players and writable only by each entry's owner."
+    }
+  }
+}

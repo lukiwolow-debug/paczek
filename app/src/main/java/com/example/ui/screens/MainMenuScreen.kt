@@ -33,8 +33,10 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.Leaderboard
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -61,6 +63,7 @@ import com.example.ui.components.ArcadePrimaryButton
 import com.example.ui.components.CoinPill
 import com.example.ui.theme.CocoaInk
 import com.example.ui.theme.CocoaMuted
+import com.example.ui.theme.CoinGold
 import com.example.ui.theme.GoldenDough
 import com.example.ui.theme.MintEmerald
 import com.example.ui.theme.SkyBlue
@@ -72,8 +75,10 @@ fun MainMenuScreen(
   progress: PlayerProgress,
   onPlayLevels: () -> Unit,
   onPlayEndless: () -> Unit,
+  onOpenLeaderboard: () -> Unit,
   onOpenSkins: () -> Unit,
   onOpenUpgrades: () -> Unit,
+  onOpenSettings: () -> Unit,
   onToggleSound: () -> Unit,
 ) {
   val infiniteTransition = rememberInfiniteTransition(label = "donut_bob")
@@ -120,7 +125,7 @@ fun MainMenuScreen(
           .align(Alignment.Center),
       horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-      // Top HUD: Coins, Best Record, Sound Toggle
+      // Top HUD: Coins, Best Record, Sound Toggle, Settings
       Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -175,10 +180,26 @@ fun MainMenuScreen(
               tint = CocoaInk,
             )
           }
+
+          IconButton(
+            onClick = onOpenSettings,
+            modifier =
+              Modifier.testTag("settings_button")
+                .minimumInteractiveComponentSize()
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.92f))
+                .border(2.dp, CocoaInk, CircleShape),
+          ) {
+            Icon(
+              imageVector = Icons.Rounded.Settings,
+              contentDescription = "Ustawienia",
+              tint = CocoaInk,
+            )
+          }
         }
       }
 
-      Spacer(modifier = Modifier.height(18.dp))
+      Spacer(modifier = Modifier.height(14.dp))
 
       // Title Badge
       Surface(
@@ -210,11 +231,11 @@ fun MainMenuScreen(
       DonutPreviewCanvas(
         skin = progress.equippedSkin,
         bobPhase = bobPhase,
-        modifier = Modifier.size(185.dp).padding(vertical = 4.dp),
+        modifier = Modifier.size(175.dp).padding(vertical = 4.dp),
       )
 
       Text(
-        text = "Twój pączuś: ${progress.equippedSkin.displayName}",
+        text = "${progress.displayName} • ${progress.equippedSkin.displayName}",
         style = MaterialTheme.typography.labelLarge,
         color = CocoaInk,
         modifier =
@@ -223,7 +244,7 @@ fun MainMenuScreen(
             .padding(horizontal = 14.dp, vertical = 5.dp),
       )
 
-      Spacer(modifier = Modifier.height(22.dp))
+      Spacer(modifier = Modifier.height(18.dp))
 
       // Primary Play CTA
       ArcadePrimaryButton(
@@ -236,7 +257,7 @@ fun MainMenuScreen(
         testTag = "play_levels_button",
       )
 
-      Spacer(modifier = Modifier.height(12.dp))
+      Spacer(modifier = Modifier.height(10.dp))
 
       ArcadePrimaryButton(
         text = "TRYB NIESKOŃCZONY",
@@ -248,7 +269,20 @@ fun MainMenuScreen(
         testTag = "play_endless_button",
       )
 
-      Spacer(modifier = Modifier.height(18.dp))
+      Spacer(modifier = Modifier.height(10.dp))
+
+      ArcadePrimaryButton(
+        text = "RANKING GRACZY",
+        onClick = onOpenLeaderboard,
+        icon = Icons.Rounded.Leaderboard,
+        containerColor = CoinGold,
+        shadowColor = Color(0xFFB45309),
+        contentColor = CocoaInk,
+        modifier = Modifier.fillMaxWidth(),
+        testTag = "leaderboard_button",
+      )
+
+      Spacer(modifier = Modifier.height(16.dp))
 
       // Shop & Upgrades Row
       val totalUpgrades =

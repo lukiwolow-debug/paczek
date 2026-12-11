@@ -26,23 +26,26 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.Adjust
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Adjust
 import androidx.compose.material.icons.rounded.MonetizationOn
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -54,9 +57,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -68,6 +68,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.audio.ArcadeSoundEngine
 import com.example.game.GameEngine
 import com.example.game.GamePhase
@@ -96,6 +99,8 @@ fun GameScreen(
   onRestart: () -> Unit,
   onNextLevel: (Int) -> Unit,
   onOpenShop: () -> Unit,
+  onToggleLeftHanded: (Boolean) -> Unit,
+  onToggleTapToJump: (Boolean) -> Unit,
   onExitToMenu: () -> Unit,
 ) {
   val haptic = LocalHapticFeedback.current
@@ -172,6 +177,23 @@ fun GameScreen(
       modifier = Modifier.fillMaxSize(),
     )
 
+    // Tap-anywhere-to-jump layer (sits behind HUD & movement buttons)
+    if (hud.phase == GamePhase.PLAYING && progress.tapToJump) {
+      Box(
+        modifier =
+          Modifier.fillMaxSize()
+            .testTag("tap_to_jump_surface")
+            .pointerInput(engine) {
+              awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false)
+                engine.onJumpPressed()
+                waitForUpOrCancellation()
+                engine.onJumpReleased()
+              }
+            }
+      )
+    }
+
     // Top HUD
     GameTopHud(
       hud = hud,
@@ -194,37 +216,77 @@ fun GameScreen(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.Bottom,
       ) {
-        // Left & Right Movement Buttons
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-          ArcadeControlPadButton(
-            icon = Icons.AutoMirrored.Rounded.ArrowBack,
-            contentDescription = "W lewo",
-            bgColor = Color.White.copy(alpha = 0.85f),
-            iconTint = CocoaInk,
-            onPressChanged = { pressed -> engine.moveLeftHeld = pressed },
-            modifier = Modifier.size(68.dp).testTag("control_left"),
-          )
-          ArcadeControlPadButton(
-            icon = Icons.AutoMirrored.Rounded.ArrowForward,
-            contentDescription = "W prawo",
-            bgColor = Color.White.copy(alpha = 0.85f),
-            iconTint = CocoaInk,
-            onPressChanged = { pressed -> engine.moveRightHeld = pressed },
-            modifier = Modifier.size(68.dp).testTag("control_right"),
-          )
+        val movementControls: @Composable () -> Unit = {
+          Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            ArcadeControlPadButton(
+              icon = Icons.AutoMirrored.Rounded.ArrowBack,
+              contentDescription = "W lewo",
+              bgColor = Color.White.copy(alpha = 0.85f),
+              iconTint = CocoaInk,
+              onPressChanged = { pressed -> engine.moveLeftHeld = pressed },
+              modifier = Modifier.size(68.dp).testTag("control_left"),
+            )
+            ArcadeControlPadButton(
+              icon = Icons.AutoMirrored.Rounded.ArrowForward,
+              contentDescription = "W prawo",
+              bgColor = Color.White.copy(alpha = 0.85f),
+              iconTint = CocoaInk,
+              onPressChanged = { pressed -> engine.moveRightHeld = pressed },
+              modifier = Modifier.size(68.dp).testTag("control_right"),
+            )
+          }
         }
 
-        // Jump Button
-        ArcadeControlPadButton(
-          icon = Icons.Rounded.ArrowUpward,
-          contentDescription = "Skok",
-          bgColor = StrawberryPink.copy(alpha = 0.92f),
-          iconTint = Color.White,
-          onPressChanged = { pressed ->
-            if (pressed) engine.onJumpPressed() else engine.onJumpReleased()
-          },
-          modifier = Modifier.size(80.dp).testTag("control_jump"),
-        )
+        val jumpControlOrHint: @Composable () -> Unit = {
+          if (progress.tapToJump) {
+            if (engine.worldTime < 4.5f) {
+              Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = Color.White.copy(alpha = 0.85f),
+                modifier = Modifier.border(2.dp, StrawberryPink, RoundedCornerShape(16.dp)),
+              ) {
+                Row(
+                  modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                  Icon(
+                    imageVector = Icons.Rounded.TouchApp,
+                    contentDescription = null,
+                    tint = StrawberryPink,
+                    modifier = Modifier.size(18.dp),
+                  )
+                  Text(
+                    text = "Dotknij ekranu, aby skoczyć!",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = CocoaInk,
+                  )
+                }
+              }
+            } else {
+              Spacer(modifier = Modifier.width(1.dp))
+            }
+          } else {
+            ArcadeControlPadButton(
+              icon = Icons.Rounded.ArrowUpward,
+              contentDescription = "Skok",
+              bgColor = StrawberryPink.copy(alpha = 0.92f),
+              iconTint = Color.White,
+              onPressChanged = { pressed ->
+                if (pressed) engine.onJumpPressed() else engine.onJumpReleased()
+              },
+              modifier = Modifier.size(80.dp).testTag("control_jump"),
+            )
+          }
+        }
+
+        if (progress.leftHandedControls) {
+          jumpControlOrHint()
+          movementControls()
+        } else {
+          movementControls()
+          jumpControlOrHint()
+        }
       }
     }
 
@@ -232,6 +294,10 @@ fun GameScreen(
     when (hud.phase) {
       GamePhase.PAUSED -> {
         PauseOverlay(
+          leftHandedControls = progress.leftHandedControls,
+          tapToJump = progress.tapToJump,
+          onToggleLeftHanded = onToggleLeftHanded,
+          onToggleTapToJump = onToggleTapToJump,
           onResume = {
             engine.togglePause()
             hud = engine.snapshotHud()
@@ -433,7 +499,8 @@ private fun ArcadeControlPadButton(
         .border(3.dp, CocoaInk, CircleShape)
         .pointerInput(Unit) {
           awaitEachGesture {
-            awaitFirstDown(requireUnconsumed = false)
+            val down = awaitFirstDown(requireUnconsumed = false)
+            down.consume()
             isPressed = true
             onPressChanged(true)
             waitForUpOrCancellation()
@@ -454,6 +521,10 @@ private fun ArcadeControlPadButton(
 
 @Composable
 private fun PauseOverlay(
+  leftHandedControls: Boolean,
+  tapToJump: Boolean,
+  onToggleLeftHanded: (Boolean) -> Unit,
+  onToggleTapToJump: (Boolean) -> Unit,
   onResume: () -> Unit,
   onRestart: () -> Unit,
   onMenu: () -> Unit,
@@ -473,11 +544,53 @@ private fun PauseOverlay(
       shadowElevation = 10.dp,
     ) {
       Column(
-        modifier = Modifier.padding(24.dp),
+        modifier = Modifier.padding(22.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
         Text("PAUZA", style = MaterialTheme.typography.displayMedium, color = CocoaInk)
+
+        Surface(
+          shape = RoundedCornerShape(16.dp),
+          color = Color(0xFFF9FAFB),
+          modifier = Modifier.fillMaxWidth().border(1.5.dp, CocoaInk.copy(alpha = 0.25f), RoundedCornerShape(16.dp)),
+        ) {
+          Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+              Text(
+                text = "Zamień strony (L ↔ P)",
+                style = MaterialTheme.typography.bodyMedium,
+                color = CocoaInk,
+              )
+              Switch(
+                checked = leftHandedControls,
+                onCheckedChange = onToggleLeftHanded,
+                colors = SwitchDefaults.colors(checkedTrackColor = StrawberryPink),
+              )
+            }
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+              Text(
+                text = "Skok dotknięciem ekranu",
+                style = MaterialTheme.typography.bodyMedium,
+                color = CocoaInk,
+              )
+              Switch(
+                checked = tapToJump,
+                onCheckedChange = onToggleTapToJump,
+                colors = SwitchDefaults.colors(checkedTrackColor = StrawberryPink),
+              )
+            }
+          }
+        }
+
         ArcadePrimaryButton(
           text = "WZNÓW GRĘ",
           icon = Icons.Rounded.PlayArrow,
