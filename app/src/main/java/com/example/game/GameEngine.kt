@@ -104,12 +104,24 @@ class GameEngine(
   }
 
   fun togglePause() {
+    moveLeftHeld = false
+    moveRightHeld = false
+    jumpHeld = false
     phase =
       when (phase) {
         GamePhase.PLAYING -> GamePhase.PAUSED
         GamePhase.PAUSED -> GamePhase.PLAYING
         else -> phase
       }
+  }
+
+  fun pauseIfPlaying() {
+    if (phase == GamePhase.PLAYING) {
+      moveLeftHeld = false
+      moveRightHeld = false
+      jumpHeld = false
+      phase = GamePhase.PAUSED
+    }
   }
 
   fun update(rawDt: Float, visibleWorldWidth: Float) {
